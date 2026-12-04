@@ -55,11 +55,10 @@ cover/
 *.mo
 *.pot
 
-# Django stuff:
-*.log
-local_settings.py
+# SQLite databases
 db.sqlite3
 db.sqlite3-journal
+*.db
 
 # Flask stuff:
 instance/

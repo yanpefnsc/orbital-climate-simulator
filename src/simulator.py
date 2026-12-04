@@ -1,6 +1,12 @@
+from __future__ import annotations
+
+from typing import Iterable
+
 import numpy as np
 
-REGIONAL_PROFILES = {
+from src.drone import Drone
+
+REGIONAL_PROFILES: dict[str, dict[str, float]] = {
     "usa": {"base_irradiance": 1050.0, "wind_speed": 1.0, "aerosol_half_life_hours": 14.0},
     "eua": {"base_irradiance": 1050.0, "wind_speed": 1.0, "aerosol_half_life_hours": 14.0},
     "estados unidos": {"base_irradiance": 1050.0, "wind_speed": 1.0, "aerosol_half_life_hours": 14.0},
@@ -15,51 +21,92 @@ REGIONAL_PROFILES = {
     "atacama": {"base_irradiance": 1280.0, "wind_speed": 1.6, "aerosol_half_life_hours": 18.0},
     "colombia": {"base_irradiance": 980.0, "wind_speed": 0.9, "aerosol_half_life_hours": 6.0},
     "peru": {"base_irradiance": 1150.0, "wind_speed": 1.2, "aerosol_half_life_hours": 16.0},
-    "default": {"base_irradiance": 1000.0, "wind_speed": 1.0, "aerosol_half_life_hours": 10.0}
+    "default": {"base_irradiance": 1000.0, "wind_speed": 1.0, "aerosol_half_life_hours": 10.0},
 }
 
+
 class ClimateSimulator:
-    def __init__(self, target_region: str, area_sq_km: float, desired_reduction_pct: float):
+    """Conceptual Solar Radiation Management fleet simulation engine."""
+
+    def __init__(
+        self,
+        target_region: str,
+        area_sq_km: float,
+        desired_reduction_pct: float,
+    ) -> None:
+        if area_sq_km <= 0:
+            raise ValueError("area_sq_km must be greater than zero.")
+        if desired_reduction_pct < 0:
+            raise ValueError("desired_reduction_pct must be non-negative.")
+
         self.target_region = target_region
-        self.area_sq_km = area_sq_km
-        self.desired_reduction_pct = desired_reduction_pct
-        self.drones = []
+        self.area_sq_km = float(area_sq_km)
+        self.desired_reduction_pct = float(desired_reduction_pct)
+        self.drones: list[Drone] = []
 
         region_key = target_region.strip().lower()
         self.profile = REGIONAL_PROFILES.get(region_key, REGIONAL_PROFILES["default"])
 
-    def add_drone(self, drone):
+    def add_drone(self, drone: Drone) -> None:
         self.drones.append(drone)
 
-    def refuel_fleet(self):
+    def deploy_grid_fleet(
+        self,
+        drone_count: int,
+        seed: int = 42,
+        fuel: float = 100.0,
+        particle_capacity: float = 3000.0,
+    ) -> None:
+        """Populates the fleet across a deterministic 2D mesh with slight drift."""
+        if drone_count <= 0:
+            raise ValueError("drone_count must be greater than zero.")
+
+        grid_size = int(np.ceil(np.sqrt(drone_count)))
+        spacing = np.sqrt(self.area_sq_km) / grid_size
+        rng = np.random.default_rng(seed)
+
+        for i in range(drone_count):
+            row, col = divmod(i, grid_size)
+            pos_x = 100.0 + (col * spacing * 0.1) + float(rng.uniform(-0.4, 0.4))
+            pos_y = 50.0 + (row * spacing * 0.1) + float(rng.uniform(-0.4, 0.4))
+            self.add_drone(
+                Drone(
+                    drone_id=i + 1,
+                    position=(pos_x, pos_y),
+                    fuel=fuel,
+                    particle_capacity=particle_capacity,
+                )
+            )
+
+    def refuel_fleet(self) -> None:
         for drone in self.drones:
             drone.refuel()
 
-    def run_simulation(self, current_hour: float):
-        if not self.drones:
-            return {}
+    def _compute_metrics(self, current_hour: float, drones: list[Drone]) -> dict[str, float | int | str]:
+        hours = max(0.0, float(current_hour))
+        total_drones = len(drones)
+        area_density_factor = float(np.sqrt(self.area_sq_km) / 100.0)
+        effective_hours = hours * self.profile["wind_speed"]
 
-        total_drones = len(self.drones)
-
-        area_density_factor = np.sqrt(self.area_sq_km) / 100.0
-        effective_hours = current_hour * self.profile["wind_speed"]
-
-        for drone in self.drones:
+        for drone in drones:
             drone.update_state(effective_hours, consumption_multiplier=area_density_factor)
 
-        active_drones = [d for d in self.drones if d.status != "DEPLETED"]
-        total_dispensed = sum(d.dispensed_kg for d in self.drones)
+        active_drones = [d for d in drones if d.status != "DEPLETED"]
+        total_dispensed = sum(d.dispensed_kg for d in drones)
 
         density_coverage = len(active_drones) / (self.area_sq_km / 500.0)
         coverage_factor = min(1.0, density_coverage)
 
         base_reduction = (total_dispensed / 50000.0) * 5.0 * coverage_factor
-
         half_life = self.profile["aerosol_half_life_hours"]
-        decay = 0.5 ** (current_hour / half_life)
+        decay = 0.5 ** (hours / half_life)
         simulated_reduction = base_reduction * decay
 
-        efficiency = (simulated_reduction / self.desired_reduction_pct) * 100 if self.desired_reduction_pct > 0 else 0
+        efficiency = (
+            (simulated_reduction / self.desired_reduction_pct) * 100.0
+            if self.desired_reduction_pct > 0
+            else 0.0
+        )
 
         return {
             "target_region": self.target_region,
@@ -69,5 +116,32 @@ class ClimateSimulator:
             "total_dispensed_kg": round(total_dispensed, 2),
             "simulated_reduction": f"{simulated_reduction:.2f}%",
             "simulated_reduction_val": float(simulated_reduction),
-            "efficiency": f"{min(efficiency, 100.0):.1f}%"
+            "efficiency": f"{min(efficiency, 100.0):.1f}%",
         }
+
+    def run_simulation(self, current_hour: float) -> dict[str, float | int | str]:
+        if not self.drones:
+            return {}
+        return self._compute_metrics(current_hour, self.drones)
+
+    def simulate_timeline(self, hours_series: Iterable[float]) -> list[float]:
+        """Computes irradiance (W/m2) across time points without mutating active fleet state."""
+        base_irradiance = self.profile["base_irradiance"]
+        if not self.drones:
+            return [base_irradiance for _ in hours_series]
+
+        snapshot_drones = [
+            Drone(
+                drone_id=d.drone_id,
+                position=(float(d.position[0]), float(d.position[1])),
+                fuel=d.initial_fuel,
+                particle_capacity=d.particle_capacity,
+            )
+            for d in self.drones
+        ]
+        irradiance_values: list[float] = []
+        for hour in hours_series:
+            metrics = self._compute_metrics(float(hour), snapshot_drones)
+            reduction_pct = float(metrics["simulated_reduction_val"])
+            irradiance_values.append(base_irradiance * (1.0 - (reduction_pct / 100.0)))
+        return irradiance_values
