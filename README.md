@@ -1,84 +1,65 @@
 # Orbital Climate Simulator
 
-Interactive Streamlit dashboard and Python CLI to explore fuel burn, coverage density, and attenuation trade-offs for a conceptual Solar Radiation Management (SRM) drone fleet.  
-Mission parameters and per-drone telemetry are persisted locally in SQLite and plotted with Matplotlib.
+Dashboard interativo e CLI em Python para simulação conceitual de uma frota de drones de Gerenciamento de Radiação Solar (SRM).
 
-<!-- SCREENSHOT_TOP: Replace `dashboard-preview.png` in the repo root if you want to upload an updated screenshot of the running Streamlit app -->
-![Orbital Climate Simulator dashboard](dashboard-preview.png)
+![CI](https://github.com/yanpefnsc/orbital-climate-simulator/actions/workflows/ci.yml/badge.svg)
+![Python](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)
 
-> **Disclaimer:** Educational, conceptual operations simulator — not an atmospheric physics model or a recommendation for real-world geoengineering.
+<p align="center">
+  <img src="dashboard-preview.png" alt="Dashboard Streamlit com malha 2D da frota, curva de irradiância, telemetria e indicadores da missão" width="900">
+</p>
 
-## How It Works
+## Problema
 
-```mermaid
-flowchart LR
-    UI["app.py (Streamlit)<br/>or main.py (CLI)"] --> SIM["ClimateSimulator<br/>& Drone"]
-    SIM --> DB[("DatabaseManager<br/>SQLite: orbital_climate.db")]
-    SIM --> VIZ["SimulationVisualizer<br/>(Matplotlib figures)"]
-    VIZ --> UI
-```
+Explorar, de forma visual, a relação entre consumo de combustível, densidade de cobertura e atenuação da irradiância ao variar o tamanho da frota e o tempo de missão.
 
-1. **Fleet deployment:** `ClimateSimulator.deploy_grid_fleet` places `5` to `100` simulated drones across a deterministic 2D grid for a selected regional profile (`Atacama`, `Brazil`, `Chile`, `USA`, `Canada`, `Mexico`, `Argentina`, `Colombia`, `Peru`, or `default`).
-2. **State & timeline:** `Drone.update_state` computes fuel consumption, particle dispensing, and unit status (`NOMINAL`, `LOW_FUEL`, `DEPLETED`). `simulate_timeline` evaluates the 24-hour irradiance curve on a snapshot without mutating the active fleet.
-3. **Persistence & export:** `DatabaseManager` saves missions and telemetry rows into `orbital_climate.db` with foreign-key constraints, and the Streamlit HUD exports telemetry to CSV.
+> **Aviso:** simulador educacional e conceitual. Usa fórmulas heurísticas simplificadas; não é um modelo de física atmosférica.
 
-## Project Structure
+## Funcionalidades
 
-```text
-orbital-climate-simulator/
-├── app.py                   # Streamlit mission-control dashboard
-├── main.py                  # Standalone CLI scenario runner
-├── src/
-│   ├── drone.py             # Drone state, fuel burn, and particle dispensing
-│   ├── simulator.py         # Regional profiles, fleet grid, and attenuation model
-│   ├── database.py          # SQLite schema and mission/telemetry persistence
-│   └── visualizer.py        # Matplotlib plots (2D mesh & 24h irradiance curve)
-├── tests/
-│   └── test_simulator.py    # Unit tests for simulation, SQLite roundtrip, and plots
-├── pytest.ini
-└── requirements.txt
-```
+- **Dashboard Streamlit:** parâmetros de missão, malha 2D da frota, curva de irradiância em 24 h, telemetria por drone e indicadores.
+- **Simulação:** de 5 a 100 drones em grade, com perfis regionais, consumo de combustível, dispersão de partículas e status (`NOMINAL`, `LOW_FUEL`, `DEPLETED`).
+- **Persistência em SQLite:** missões e telemetria salvas com chave estrangeira.
+- **Exportação:** telemetria em CSV pelo dashboard.
+- **CLI:** execução de um cenário completo com `main.py`.
 
-## Run Locally
+## Tecnologias
+
+Python · Streamlit · SQLite · pandas · NumPy · Matplotlib · pytest · GitHub Actions
+
+## Como executar
 
 ```bash
 git clone https://github.com/yanpefnsc/orbital-climate-simulator.git
 cd orbital-climate-simulator
 python -m venv .venv
-```
-
-Activate the virtual environment:
-
-```powershell
-# Windows PowerShell
-.\.venv\Scripts\Activate.ps1
-```
-
-```bash
-# macOS / Linux
-source .venv/bin/activate
-```
-
-Install dependencies and launch the Streamlit dashboard:
-
-```bash
+source .venv/bin/activate        # Windows: .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-streamlit run app.py
+streamlit run app.py             # dashboard
+python main.py                   # cenário via CLI
 ```
 
-Run the standalone CLI scenario and the unit test suite (`pytest`):
+## Testes
 
 ```bash
-python main.py
 python -m pytest -v
 ```
 
-## Current Limitations
+Cobrem o comportamento do drone, a validação do simulador, a simulação sem mutar a frota, a persistência em SQLite e a geração dos gráficos. Executados automaticamente no GitHub Actions.
 
-- **Conceptual formulas:** Fuel burn, coverage density, and aerosol decay use simplified heuristic equations rather than atmospheric physics.
-- **Stateless elapsed evaluation:** `Drone.update_state` computes remaining fuel and dispensed mass from total elapsed hours since mission start rather than discrete step-by-step integration.
-- **Local database:** `orbital_climate.db` is created at runtime and excluded via `.gitignore`.
+## Estrutura
 
-## Author
+```text
+app.py            # dashboard Streamlit
+main.py           # CLI
+src/              # drone, simulator, database, visualizer
+tests/            # testes unitários
+```
 
-Built by [Leonardo Damaceno (`yanpefnsc`)](https://github.com/yanpefnsc).
+## Limitações
+
+Fórmulas conceituais; o banco `orbital_climate.db` é criado em tempo de execução e não é versionado.
+
+## Autor
+
+[Leonardo Damaceno](https://github.com/yanpefnsc)
