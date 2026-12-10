@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import math
+
 import numpy as np
 
 
@@ -15,6 +17,10 @@ class Drone:
     ) -> None:
         self.drone_id = drone_id
         self.position = np.array(position, dtype=float)
+        if not np.all(np.isfinite(self.position)):
+            raise ValueError("position coordinates must be finite numbers.")
+        if not math.isfinite(float(fuel)) or not math.isfinite(float(particle_capacity)):
+            raise ValueError("fuel and particle_capacity must be finite numbers.")
         self.initial_fuel = max(0.0, float(fuel))
         self.max_fuel = max(100.0, self.initial_fuel)
         self.fuel = self.initial_fuel
@@ -30,6 +36,8 @@ class Drone:
         return "NOMINAL"
 
     def update_state(self, elapsed_hours: float, consumption_multiplier: float = 1.0) -> None:
+        if not math.isfinite(float(elapsed_hours)) or not math.isfinite(float(consumption_multiplier)):
+            raise ValueError("elapsed_hours and consumption_multiplier must be finite numbers.")
         hours = max(0.0, float(elapsed_hours))
         safe_multiplier = min(max(0.0, float(consumption_multiplier)), 2.0)
         fuel_burn_rate = 4.0 * safe_multiplier
