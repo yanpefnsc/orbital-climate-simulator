@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 from typing import Iterable
 
 import numpy as np
@@ -34,10 +35,10 @@ class ClimateSimulator:
         area_sq_km: float,
         desired_reduction_pct: float,
     ) -> None:
-        if area_sq_km <= 0:
-            raise ValueError("area_sq_km must be greater than zero.")
-        if desired_reduction_pct < 0:
-            raise ValueError("desired_reduction_pct must be non-negative.")
+        if not math.isfinite(area_sq_km) or area_sq_km <= 0:
+            raise ValueError("area_sq_km must be a finite number greater than zero.")
+        if not math.isfinite(desired_reduction_pct) or desired_reduction_pct < 0:
+            raise ValueError("desired_reduction_pct must be a finite non-negative number.")
 
         self.target_region = target_region
         self.area_sq_km = float(area_sq_km)
@@ -58,12 +59,13 @@ class ClimateSimulator:
         particle_capacity: float = 3000.0,
     ) -> None:
         """Populates the fleet across a deterministic 2D mesh with slight drift."""
-        if drone_count <= 0:
-            raise ValueError("drone_count must be greater than zero.")
+        if isinstance(drone_count, bool) or not isinstance(drone_count, int) or drone_count <= 0:
+            raise ValueError("drone_count must be a positive integer.")
 
-        grid_size = int(np.ceil(np.sqrt(drone_count)))
-        spacing = np.sqrt(self.area_sq_km) / grid_size
+        grid_size = int(math.ceil(math.sqrt(drone_count)))
+        spacing = math.sqrt(self.area_sq_km) / grid_size
         rng = np.random.default_rng(seed)
+        next_id = max((d.drone_id for d in self.drones), default=0) + 1
 
         for i in range(drone_count):
             row, col = divmod(i, grid_size)
@@ -71,7 +73,7 @@ class ClimateSimulator:
             pos_y = 50.0 + (row * spacing * 0.1) + float(rng.uniform(-0.4, 0.4))
             self.add_drone(
                 Drone(
-                    drone_id=i + 1,
+                    drone_id=next_id + i,
                     position=(pos_x, pos_y),
                     fuel=fuel,
                     particle_capacity=particle_capacity,
@@ -83,7 +85,10 @@ class ClimateSimulator:
             drone.refuel()
 
     def _compute_metrics(self, current_hour: float, drones: list[Drone]) -> dict[str, float | int | str]:
-        hours = max(0.0, float(current_hour))
+        hour_value = float(current_hour)
+        if not math.isfinite(hour_value):
+            raise ValueError("current_hour must be a finite number.")
+        hours = max(0.0, hour_value)
         total_drones = len(drones)
         area_density_factor = float(np.sqrt(self.area_sq_km) / 100.0)
         effective_hours = hours * self.profile["wind_speed"]
@@ -100,7 +105,7 @@ class ClimateSimulator:
         base_reduction = (total_dispensed / 50000.0) * 5.0 * coverage_factor
         half_life = self.profile["aerosol_half_life_hours"]
         decay = 0.5 ** (hours / half_life)
-        simulated_reduction = base_reduction * decay
+        simulated_reduction = min(100.0, max(0.0, base_reduction * decay))
 
         efficiency = (
             (simulated_reduction / self.desired_reduction_pct) * 100.0
