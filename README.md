@@ -1,55 +1,41 @@
 # Orbital Climate Simulator
 
-> An interactive mission-control dashboard and CLI simulation for exploring the operational trade-offs of a conceptual Solar Radiation Management (SRM) drone fleet.
+Interactive Streamlit dashboard and Python CLI to explore fuel burn, coverage density, and attenuation trade-offs for a conceptual Solar Radiation Management (SRM) drone fleet.  
+Mission parameters and per-drone telemetry are persisted locally in SQLite and plotted with Matplotlib.
 
-![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
-![Streamlit](https://img.shields.io/badge/Streamlit-dashboard-FF4B4B?logo=streamlit&logoColor=white)
-![SQLite](https://img.shields.io/badge/SQLite-mission%20data-003B57?logo=sqlite&logoColor=white)
-
-## Dashboard Preview
-
+<!-- SCREENSHOT_TOP: Replace `dashboard-preview.png` in the repo root if you want to upload an updated screenshot of the running Streamlit app -->
 ![Orbital Climate Simulator dashboard](dashboard-preview.png)
 
-## Why This Project?
+> **Disclaimer:** Educational, conceptual operations simulator — not an atmospheric physics model or a recommendation for real-world geoengineering.
 
-Climate interventions are often discussed at a global scale, but their execution is an operations problem: **how large is the coverage area, how many units stay active, how does fuel burn limit deployment, and how does aerosol half-life affect attenuation over time?**
+## How It Works
 
-**Orbital Climate Simulator** turns those questions into an inspectable operational simulation with SQLite persistence and a Streamlit telemetry interface.
+```mermaid
+flowchart LR
+    UI["app.py (Streamlit)<br/>or main.py (CLI)"] --> SIM["ClimateSimulator<br/>& Drone"]
+    SIM --> DB[("DatabaseManager<br/>SQLite: orbital_climate.db")]
+    SIM --> VIZ["SimulationVisualizer<br/>(Matplotlib figures)"]
+    VIZ --> UI
+```
 
-> **Disclaimer:** This is an educational, conceptual simulator—not a physical atmospheric model and not a recommendation for real-world geoengineering.
+1. **Fleet deployment:** `ClimateSimulator.deploy_grid_fleet` places `5` to `100` simulated drones across a deterministic 2D grid for a selected regional profile (`Atacama`, `Brazil`, `Chile`, `USA`, `Canada`, `Mexico`, `Argentina`, `Colombia`, `Peru`, or `default`).
+2. **State & timeline:** `Drone.update_state` computes fuel consumption, particle dispensing, and unit status (`NOMINAL`, `LOW_FUEL`, `DEPLETED`). `simulate_timeline` evaluates the 24-hour irradiance curve on a snapshot without mutating the active fleet.
+3. **Persistence & export:** `DatabaseManager` saves missions and telemetry rows into `orbital_climate.db` with foreign-key constraints, and the Streamlit HUD exports telemetry to CSV.
 
-## Implemented Features
-
-- Regional operating profiles (`Atacama`, `Brazil`, `Chile`, `USA`, `Canada`, `Mexico`, `Argentina`, `Colombia`, `Peru`, plus `default` fallback) adjusting baseline irradiance, wind speed factor, and aerosol half-life.
-- Deterministic 2D fleet grid deployment (`5` to `100` simulated drones) with per-unit fuel burn, particle dispensing, and operational status (`NOMINAL`, `LOW_FUEL`, `DEPLETED`).
-- Real-time 24-hour irradiance attenuation timeline derived from the simulation model without mutating active fleet state.
-- SQLite persistence (`missions` and `telemetry` tables with foreign-key constraints) created locally at runtime (`orbital_climate.db`).
-- Fleet refueling cycle, interactive telemetry table, and CSV export in the Streamlit UI.
-- Standalone CLI scenario runner (`main.py`).
-
-## Technology
-
-| Layer | Tools |
-| --- | --- |
-| Interface | Streamlit |
-| Visualization | Matplotlib |
-| Numerical & data handling | NumPy, pandas |
-| Persistence | SQLite (`sqlite3`) |
-| Testing & CI | pytest, GitHub Actions |
-
-## Architecture
+## Project Structure
 
 ```text
 orbital-climate-simulator/
 ├── app.py                   # Streamlit mission-control dashboard
-├── main.py                  # Standalone CLI mission runner
+├── main.py                  # Standalone CLI scenario runner
 ├── src/
 │   ├── drone.py             # Drone state, fuel burn, and particle dispensing
 │   ├── simulator.py         # Regional profiles, fleet grid, and attenuation model
 │   ├── database.py          # SQLite schema and mission/telemetry persistence
-│   └── visualizer.py        # Matplotlib figures for spatial mesh and timeline
+│   └── visualizer.py        # Matplotlib plots (2D mesh & 24h irradiance curve)
 ├── tests/
-│   └── test_simulator.py    # Unit tests for simulation, persistence, and charts
+│   └── test_simulator.py    # Unit tests for simulation, SQLite roundtrip, and plots
+├── pytest.ini
 └── requirements.txt
 ```
 
@@ -61,7 +47,7 @@ cd orbital-climate-simulator
 python -m venv .venv
 ```
 
-Activate the environment:
+Activate the virtual environment:
 
 ```powershell
 # Windows PowerShell
@@ -73,14 +59,14 @@ Activate the environment:
 source .venv/bin/activate
 ```
 
-Install dependencies and launch the dashboard:
+Install dependencies and launch the Streamlit dashboard:
 
 ```bash
 pip install -r requirements.txt
 streamlit run app.py
 ```
 
-Or run the CLI scenario and unit tests:
+Run the standalone CLI scenario and the unit test suite (`pytest`):
 
 ```bash
 python main.py
@@ -90,8 +76,8 @@ python -m pytest -v
 ## Current Limitations
 
 - **Conceptual formulas:** Fuel burn, coverage density, and aerosol decay use simplified heuristic equations rather than atmospheric physics.
-- **Stateless time evaluation:** `Drone.update_state` computes fuel and dispensed mass from total elapsed hours since mission start rather than discrete event stepping.
-- **Local database:** `orbital_climate.db` is generated locally at runtime and excluded from version control.
+- **Stateless elapsed evaluation:** `Drone.update_state` computes remaining fuel and dispensed mass from total elapsed hours since mission start rather than discrete step-by-step integration.
+- **Local database:** `orbital_climate.db` is created at runtime and excluded via `.gitignore`.
 
 ## Author
 
